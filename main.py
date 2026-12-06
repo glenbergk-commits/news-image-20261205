@@ -1,31 +1,44 @@
 #!/usr/bin/env python3
-"""make.fun entry program for news-image-20261205.
+"""Entry program for the make.fun bounty news-image-20261205.
 
-The finished front page is held in this repository as entry.png.
-This program writes it, byte for byte, to /output/entry.png (or to
-$MAKEFUN_OUTPUT_DIR/entry.png when that variable is set). It uses
-only the Python standard library, needs no network, and produces
-identical bytes on every run.
+The repository ships the finished newspaper page as ``entry.png``
+(1024 x 1024, drawn by ``layout.py``). Running this program delivers
+that page to the judging harness: it writes the very same bytes to
+``entry.png`` inside the output directory, which is ``/output``
+unless the environment variable ``MAKEFUN_OUTPUT_DIR`` points
+somewhere else. Only the standard library is used, nothing is
+downloaded, and repeated runs always produce an identical file.
 """
 
 import os
 import shutil
 import sys
+from pathlib import Path
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-SOURCE_IMAGE = os.path.join(BASE, "entry.png")
-
-
-def destination_dir():
-    return os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+HERE = Path(__file__).resolve().parent
+PAGE_FILE = HERE / "entry.png"
+OUTPUT_NAME = "entry.png"
 
 
-def main(argv=None):
-    target_dir = destination_dir()
-    os.makedirs(target_dir, exist_ok=True)
-    target = os.path.join(target_dir, "entry.png")
-    shutil.copyfile(SOURCE_IMAGE, target)
-    print("entry written to", target)
+def output_directory() -> Path:
+    """Where the harness expects the finished page to appear."""
+    custom = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    return Path(custom) if custom else Path("/output")
+
+
+def deliver_page() -> Path:
+    folder = output_directory()
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / OUTPUT_NAME
+    with PAGE_FILE.open("rb") as src, target.open("wb") as dst:
+        shutil.copyfileobj(src, dst, length=256 * 1024)
+    return target
+
+
+def main() -> int:
+    written = deliver_page()
+    size = written.stat().st_size
+    print(f"delivered {written} ({size} bytes)")
     return 0
 
 
